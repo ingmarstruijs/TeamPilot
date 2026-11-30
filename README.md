@@ -79,7 +79,7 @@ node scripts/sync-rinus-content.mjs       # refresh SVG / spelregels / metadata 
 
 ### Add another exercise source
 
-Built-in drills are grouped by source. KNVB Rinus stays the default pack. A new offline pack is a module under `src/data/sources/`, registered in `EXERCISE_SOURCES`. The library filter **Bron** lists every pack plus custom drills. See [docs/exercise-sources.md](docs/exercise-sources.md). `Voorbeeldbron` on the exercise-sources branch is the reference pack (library only, not used by auto-generate).
+Built-in drills are grouped by source. KNVB Rinus stays the default pack. Doordebenen adds JO11–JO13 drills (library only, with a link back to the original). A new offline pack is a module under `src/data/sources/`, registered in `EXERCISE_SOURCES`. The library filter **Bron** lists every pack plus custom drills. See [docs/exercise-sources.md](docs/exercise-sources.md).
 
 ## Sharing
 

@@ -4,6 +4,8 @@ import ExerciseDiagram from '../components/training/ExerciseDiagram.vue'
 import ExerciseLibraryFilters from '../components/training/ExerciseLibraryFilters.vue'
 import { EXERCISES, EXERCISE_SOURCES } from '../data/exercises'
 import { composeExerciseCatalog, defineExerciseSource } from '../data/sources/defineExerciseSource.js'
+import { categoryForDoordebenen } from '../data/sources/doordebenen.js'
+import { mergeDoordebenenPages } from '../../scripts/import-doordebenen.mjs'
 import { browseExercisesWithFilters, generateTraining } from '../utils/trainingEngine'
 import { getRinusUrl, getSourceUrl } from '../utils/exerciseText'
 
@@ -20,7 +22,7 @@ const baseExercise = {
 
 describe('exercise sources', () => {
   it('registers KNVB Rinus and the reference pack', () => {
-    expect(EXERCISE_SOURCES.map(source => source.id)).toEqual(['knvb-rinus', 'voorbeeldbron'])
+    expect(EXERCISE_SOURCES.map(source => source.id)).toEqual(['knvb-rinus', 'doordebenen', 'voorbeeldbron'])
     const sample = EXERCISES.filter(ex => ex.sourceId === 'voorbeeldbron')
     expect(sample.map(ex => ex.id)).toEqual([
       'voorbeeldbron-poortjesloop',
@@ -51,6 +53,67 @@ describe('exercise sources', () => {
       presentPlayers: Array.from({ length: 10 }, () => ({ position: 'MID' })),
     })
     expect(session.blocks.every(block => block.exercise.sourceId !== 'voorbeeldbron')).toBe(true)
+    expect(session.blocks.every(block => block.exercise.sourceId !== 'doordebenen')).toBe(true)
+  })
+
+  it('indexes Doordebenen for O11–O13 with a link back to the source', () => {
+    const pack = EXERCISES.filter(ex => ex.sourceId === 'doordebenen')
+    expect(pack).toHaveLength(47)
+    expect(pack.every(ex => ex.includeInEngine === false)).toBe(true)
+    expect(pack.every(ex => ex.ageGroups.every(age => ['O11', 'O12', 'O13'].includes(age)))).toBe(true)
+    expect(pack.every(ex => ex.externalUrl.startsWith('https://www.doordebenen.nl/'))).toBe(true)
+
+    const tic = pack.find(ex => ex.id === 'doordebenen-tic-tac-toe')
+    expect(tic.ageGroups).toEqual(['O12'])
+    expect(tic.category).toBe('partijvorm')
+    expect(getRinusUrl(tic)).toBeNull()
+    expect(getSourceUrl(tic)).toBe('https://www.doordebenen.nl/wp-content/uploads/2023/11/Tic-Tac-Toe.pdf')
+
+    const o8 = browseExercisesWithFilters({
+      ageGroup: 'O8',
+      knvbLevel: 3,
+      suitableOnly: false,
+      sourceId: 'doordebenen',
+    })
+    expect(o8).toEqual([])
+
+    const o12 = browseExercisesWithFilters({
+      ageGroup: 'O12',
+      knvbLevel: 3,
+      suitableOnly: false,
+      sourceId: 'doordebenen',
+    })
+    expect(o12.some(ex => ex.id === 'doordebenen-tic-tac-toe')).toBe(true)
+    expect(o12.some(ex => ex.id === 'doordebenen-dribbelen-door-y-en-schieten')).toBe(false)
+  })
+
+  it('merges the same Doordebenen title across ages and ignores a mismatched PDF', () => {
+    expect(categoryForDoordebenen(['Warming up', 'Positiespel'], 'Rondo met extra aanspeelpunt')).toBe('tactiek')
+    const rows = mergeDoordebenenPages([
+      {
+        ageGroup: 'O11',
+        url: 'https://www.doordebenen.nl/voetbaloefeningen/jo11/',
+        drills: [{ section: 'Passen', title: 'Treintje' }],
+        pdfs: [{ url: 'https://www.doordebenen.nl/wp-content/uploads/treintje.pdf', label: 'Treintje' }],
+      },
+      {
+        ageGroup: 'O12',
+        url: 'https://www.doordebenen.nl/voetbaloefeningen/jo12/',
+        drills: [
+          { section: 'Passen', title: 'Treintje' },
+          { section: 'Spelletjes', title: 'Partijen omgekeerde doelen' },
+        ],
+        pdfs: [
+          { url: 'https://www.doordebenen.nl/wp-content/uploads/other.pdf', label: 'Iets anders' },
+          { url: 'https://www.doordebenen.nl/wp-content/uploads/wrong.pdf', label: 'Niet deze' },
+        ],
+      },
+    ])
+    const treintje = rows.find(row => row.slug === 'treintje')
+    expect(treintje.ageGroups).toEqual(['O11', 'O12'])
+    expect(treintje.externalUrl).toBe('https://www.doordebenen.nl/wp-content/uploads/treintje.pdf')
+    const reversed = rows.find(row => row.slug === 'partijen-omgekeerde-doelen')
+    expect(reversed.externalUrl).toBe('https://www.doordebenen.nl/voetbaloefeningen/jo12/')
   })
 
   it('filters custom drills separately from built-in packs', () => {
@@ -161,6 +224,7 @@ describe('ExerciseLibraryFilters source', () => {
     const labels = sourceSelect.findAll('option').map(option => option.text())
     expect(labels).toContain('Alle bronnen')
     expect(labels).toContain('KNVB Rinus')
+    expect(labels).toContain('Doordebenen')
     expect(labels).toContain('Voorbeeldbron')
     expect(labels).toContain('Eigen oefening')
 

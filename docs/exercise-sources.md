@@ -2,7 +2,7 @@
 
 De bibliotheek is een catalogus van **bronnen**. KNVB Rinus is de eerste bron. Een extra bron is een statisch pakket: geen live request in de app, wel dezelfde filters, detailweergave en (optioneel) de trainingsgenerator.
 
-`Voorbeeldbron` in deze branch is het referentiepakket. Twee eigen drills, buiten de generator, zodat het filter **Bron** meteen een tweede keuze heeft.
+`Voorbeeldbron` is het referentiepakket: twee eigen drills, buiten de generator. `Doordebenen` is de eerste echte extra bron (JO11–JO13).
 
 ## Bron toevoegen
 
@@ -55,6 +55,22 @@ Gereserveerde ids: `custom`, `generated`, `library`, `rinus`. Die horen bij eige
 Een oefening zonder Rinus-id krijgt geen link naar rinus.knvb.nl. Een `homepage` of `externalUrl` wordt de knop **Bekijk bij de bron**.
 
 Activiteiten komen in het bestaande filter via `activities`. Rinus blijft `rinusActivities` gebruiken; beide tellen mee.
+
+## Doordebenen
+
+Bron voor O11, O12 en O13, geïndexeerd vanaf:
+
+- https://www.doordebenen.nl/voetbaloefeningen/jo11/
+- https://www.doordebenen.nl/voetbaloefeningen/jo12/
+- https://www.doordebenen.nl/voetbaloefeningen/jo13/
+
+Dezelfde titel op meerdere pagina’s wordt één oefening met die leeftijden. In de bibliotheek staat een korte eigen samenvatting. Veldschets en organisatie blijven op Doordebenen; de detailknop opent hun pagina of PDF. `includeInEngine` staat uit, zodat automatisch plannen op KNVB Rinus blijft.
+
+```bash
+npm run import:doordebenen
+```
+
+Het script schrijft alleen titel, leeftijd, rubriek en link naar `src/data/sources/doordebenen.generated.js`. Een nieuwe titel heeft daarna een regel in `doordebenenSummaries.js`.
 
 ## Importscripts
 

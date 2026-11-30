@@ -4,6 +4,7 @@
 import { IMPORTED_RINUS_EXERCISES } from './rinusExercises.generated.js'
 import { composeExerciseCatalog, defineExerciseSource, exerciseActivityLabels } from './sources/defineExerciseSource.js'
 import { voorbeeldbronSource } from './sources/voorbeeldbron.js'
+import { doordebenenSource } from './sources/doordebenen.js'
 
 export const TRAINING_TYPES = [
   { id: 'techniek', label: 'Techniek' },
@@ -1110,6 +1111,7 @@ const knvbRinusSource = defineExerciseSource({
  */
 export const EXERCISE_SOURCES = [
   knvbRinusSource,
+  doordebenenSource,
   voorbeeldbronSource,
 ]
 
