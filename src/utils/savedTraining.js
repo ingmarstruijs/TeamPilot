@@ -41,14 +41,61 @@ export function blocksToSerializable(blocks) {
 }
 
 export function resolveSavedBlocks(recipe, customExercises = []) {
+  return describeSavedBlocks(recipe, customExercises)
+    .filter(block => !block.missing)
+    .map(({ exercise, durationMin, pinned }) => ({ exercise, durationMin, pinned }))
+}
+
+/** One row per saved block, including exercises that are no longer in the library. */
+export function describeSavedBlocks(recipe, customExercises = []) {
   if (!recipe?.blocks?.length) return []
-  return recipe.blocks
-    .map(b => {
-      const exercise = getExerciseById(b.exerciseId, customExercises)
-      if (!exercise) return null
-      return { exercise, durationMin: b.durationMin, pinned: Boolean(b.pinned) }
-    })
-    .filter(Boolean)
+  return recipe.blocks.map(block => {
+    const exercise = getExerciseById(block.exerciseId, customExercises)
+    const durationMin = block.durationMin
+    const pinned = Boolean(block.pinned)
+    if (!exercise) {
+      return { missing: true, exerciseId: block.exerciseId, durationMin, pinned }
+    }
+    return { missing: false, exercise, durationMin, pinned }
+  })
+}
+
+/**
+ * Put a saved training into the session.
+ * Pinned session blocks stay in order, with their duration.
+ * Saved exercises replace the unpinned stretch and are inserted at the first
+ * unpinned slot, or after the pinned blocks when every block is pinned.
+ * A saved exercise that is already pinned is not added again.
+ * Pin flags stored on the saved training stay on exercises that are added.
+ */
+export function mergeRecipeBlocksIntoSession(sessionBlocks, recipeBlocks) {
+  const session = Array.isArray(sessionBlocks) ? sessionBlocks : []
+  const recipe = (Array.isArray(recipeBlocks) ? recipeBlocks : []).filter(block => block?.exercise)
+  const pinned = session.filter(block => block?.pinned && block.exercise)
+
+  if (!pinned.length) {
+    return recipe.map(block => ({ ...block, pinned: Boolean(block.pinned) }))
+  }
+
+  const pinnedIds = new Set(pinned.map(block => block.exercise.id))
+  const incoming = recipe
+    .filter(block => !pinnedIds.has(block.exercise.id))
+    .map(block => ({ ...block, pinned: Boolean(block.pinned) }))
+
+  const result = []
+  let inserted = false
+  for (const block of session) {
+    if (block?.pinned && block.exercise) {
+      result.push(block)
+      continue
+    }
+    if (!inserted) {
+      result.push(...incoming)
+      inserted = true
+    }
+  }
+  if (!inserted) result.push(...incoming)
+  return result
 }
 
 export function createSavedTraining({

@@ -77,11 +77,14 @@
           <SavedTrainingsPanel
             class="saved-panel--sidebar"
             :recipes="savedRecipes"
+            :custom-exercises="store.getCustomExercises(store.activeTeamId)"
+            :pinned-count="pinnedCount"
             @use="useSavedRecipe"
             @edit="editSavedRecipe"
             @share="shareSavedRecipe"
             @duplicate="duplicateSavedRecipe"
             @delete="deleteSavedRecipe"
+            @copy-exercise="copySavedExercise"
           />
         </aside>
 
@@ -435,11 +438,14 @@
         >
           <SavedTrainingsPanel
             :recipes="savedRecipes"
+            :custom-exercises="store.getCustomExercises(store.activeTeamId)"
+            :pinned-count="pinnedCount"
             @use="useSavedRecipe"
             @edit="editSavedRecipe"
             @share="shareSavedRecipe"
             @duplicate="duplicateSavedRecipe"
             @delete="deleteSavedRecipe"
+            @copy-exercise="copySavedExercise"
           />
         </div>
       </div>
@@ -562,6 +568,7 @@ import {
   defaultSavedName,
   blocksToSerializable,
   resolveSavedBlocks,
+  mergeRecipeBlocksIntoSession,
   savedTrainingFromSession,
 } from '@/utils/savedTraining'
 import { getCycleThemeIcon } from '@/utils/trainingIcons'
@@ -1427,30 +1434,41 @@ function loadRecipeIntoSession(recipe) {
   const resolved = resolveSavedBlocks(recipe, customList)
   if (!resolved.length) {
     showSnackbar(t('training.recipeMissing'))
-    return false
+    return null
   }
+  const kept = sessionBlocks.value.filter(block => block.pinned && block.exercise).length
+  const merged = mergeRecipeBlocksIntoSession(sessionBlocks.value, resolved)
   trainingType.value = recipe.trainingType
   typeFollowsTheme.value = recipe.trainingType === mappedTypeForCurrentWeek()
   durationMin.value = recipe.durationMin
-  sessionBlocks.value = resolved.map(b => makeBlock(b.exercise, b.durationMin, null, { pinned: b.pinned }))
+  sessionBlocks.value = merged.map(block => (
+    block.uid
+      ? block
+      : makeBlock(block.exercise, block.durationMin, block.ai ?? null, { pinned: Boolean(block.pinned) })
+  ))
   coachBriefing.value = ''
   startPanelOpen.value = false
-  activeSavedTrainingId.value = recipe.id
+  // A merged session is no longer the saved recipe, so Bijwerken must not overwrite it.
+  activeSavedTrainingId.value = kept ? null : recipe.id
   persistDraft()
   activeTab.value = 'session'
-  return true
+  return { kept }
 }
 
 function useSavedRecipe(recipe) {
-  if (loadRecipeIntoSession(recipe)) {
-    showSnackbar(t('training.loaded', { name: recipe.name }))
-  }
+  const loaded = loadRecipeIntoSession(recipe)
+  if (!loaded) return
+  showSnackbar(loaded.kept
+    ? t('training.loadedKept', { name: recipe.name, kept: loaded.kept })
+    : t('training.loaded', { name: recipe.name }))
 }
 
 function editSavedRecipe(recipe) {
-  if (loadRecipeIntoSession(recipe)) {
-    showSnackbar(t('training.editing', { name: recipe.name }))
-  }
+  const loaded = loadRecipeIntoSession(recipe)
+  if (!loaded) return
+  showSnackbar(loaded.kept
+    ? t('training.loadedKept', { name: recipe.name, kept: loaded.kept })
+    : t('training.editing', { name: recipe.name }))
 }
 
 function duplicateSavedRecipe(recipe) {
@@ -1551,15 +1569,38 @@ function shareTraining() {
   })
 }
 
-function addManualExercise(ex) {
+function placeInSession(exercise, minutes, { pinned = false } = {}) {
   const position = sessionBlocks.value.length + 1
-  const block = makeBlock(ex, ex.durationMin, null, { pinned: true })
+  const block = makeBlock(exercise, minutes, null, { pinned })
   sessionBlocks.value = [...sessionBlocks.value, block]
   highlightUid.value = block.uid
   if (highlightTimer) clearTimeout(highlightTimer)
   highlightTimer = setTimeout(() => { highlightUid.value = null }, 2000)
-  showSnackbar(t('training.added', { title: getExerciseTitle(ex), position }))
   persistDraft()
+  activeTab.value = 'session'
+  return position
+}
+
+function addManualExercise(ex) {
+  const position = placeInSession(ex, ex.durationMin, { pinned: true })
+  showSnackbar(t('training.added', { title: getExerciseTitle(ex), position }))
+}
+
+function copySavedExercise({ exercise, durationMin }) {
+  if (!exercise) return
+  const title = getExerciseTitle(exercise)
+  const existing = sessionBlocks.value.find(block => block.exercise?.id === exercise.id)
+  if (existing) {
+    highlightUid.value = existing.uid
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => { highlightUid.value = null }, 2000)
+    activeTab.value = 'session'
+    showSnackbar(t('savedTraining.alreadyInSession', { title }))
+    return
+  }
+  const minutes = Math.max(1, Math.min(60, Math.round(Number(durationMin) || exercise.durationMin || 8)))
+  placeInSession(exercise, minutes, { pinned: true })
+  showSnackbar(t('savedTraining.copied', { title }))
 }
 
 function onCustomExerciseSaved(exercise) {

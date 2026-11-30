@@ -19,6 +19,10 @@
       </button>
     </div>
 
+    <p v-if="pinnedCount" class="md-body-sm pin-note">
+      {{ t('savedTraining.pinNote', { count: pinnedCount }) }}
+    </p>
+
     <div v-if="!filtered.length" class="saved-empty md-body-sm">
       <template v-if="recipes.length">
         {{ t('savedTraining.emptyFilter') }}
@@ -44,11 +48,73 @@
           <p v-if="recipe.sharedFrom?.name" class="md-label-sm shared-from">
             {{ t('savedTraining.via', { name: recipe.sharedFrom.name }) }}
           </p>
+          <button
+            type="button"
+            class="saved-toggle md-label-sm"
+            :aria-expanded="expandedId === recipe.id"
+            :aria-controls="`saved-exercises-${recipe.id}`"
+            @click="toggleExpanded(recipe.id)"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">{{ expandedId === recipe.id ? 'expand_less' : 'expand_more' }}</span>
+            {{ expandedId === recipe.id ? t('savedTraining.hideExercises') : t('savedTraining.showExercises') }}
+          </button>
         </div>
+        <ul
+          v-if="expandedId === recipe.id"
+          :id="`saved-exercises-${recipe.id}`"
+          class="saved-exercises"
+        >
+          <li v-if="!blocksFor(recipe).length" class="saved-exercise md-body-sm">
+            {{ t('savedTraining.emptyExercises') }}
+          </li>
+          <li
+            v-for="(block, index) in blocksFor(recipe)"
+            :key="`${recipe.id}-${block.exercise?.id ?? block.exerciseId}-${index}`"
+            class="saved-exercise"
+          >
+            <div class="saved-exercise-main">
+              <p class="md-label-lg saved-exercise-title">
+                <span class="saved-exercise-index">{{ index + 1 }}</span>
+                <span
+                  v-if="block.pinned"
+                  class="saved-exercise-pin"
+                  :title="t('savedTraining.recipePinned')"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">push_pin</span>
+                </span>
+                <span v-if="block.missing">{{ t('savedTraining.exerciseMissing') }}</span>
+                <template v-else>
+                  <span
+                    v-if="isCustomExercise(block.exercise)"
+                    class="custom-ex-badge"
+                    :title="t('training.customExercise')"
+                  >
+                    <span class="material-symbols-rounded" aria-hidden="true">draw</span>
+                  </span>
+                  <span>{{ exerciseTitle(block.exercise) }}</span>
+                </template>
+              </p>
+              <p v-if="!block.missing" class="md-body-sm saved-exercise-meta">
+                {{ categoryLabel(block.exercise.category) }} · {{ block.durationMin }} {{ t('common.min') }}
+              </p>
+            </div>
+            <button
+              v-if="!block.missing"
+              type="button"
+              class="btn-icon saved-copy"
+              :aria-label="t('savedTraining.copyToSession', { title: exerciseTitle(block.exercise) })"
+              :title="t('savedTraining.copyToSession', { title: exerciseTitle(block.exercise) })"
+              @click="copyExercise(block)"
+            >
+              <span class="material-symbols-rounded" aria-hidden="true">add</span>
+            </button>
+          </li>
+        </ul>
         <div class="saved-actions">
           <button
             type="button"
             class="btn btn-filled btn-sm"
+            :title="sessionActionTitle"
             @click="$emit('use', recipe)"
           >
             {{ t('savedTraining.use') }}
@@ -56,6 +122,7 @@
           <button
             type="button"
             class="btn btn-tonal btn-sm"
+            :title="sessionActionTitle"
             @click="$emit('edit', recipe)"
           >
             {{ t('savedTraining.edit') }}
@@ -95,16 +162,26 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { getCycleThemeOptions, cycleThemeLabel, getCycleThemeIcon } from '@/utils/savedTraining'
+import { getCycleThemeOptions, cycleThemeLabel, getCycleThemeIcon, describeSavedBlocks } from '@/utils/savedTraining'
+import { getExerciseTitle, isCustomExercise } from '@/utils/exerciseText'
 import { t } from '@/i18n'
 
 const props = defineProps({
   recipes: { type: Array, required: true },
+  customExercises: { type: Array, default: () => [] },
+  pinnedCount: { type: Number, default: 0 },
 })
 
-const emit = defineEmits(['use', 'edit', 'share', 'duplicate', 'delete'])
+const emit = defineEmits(['use', 'edit', 'share', 'duplicate', 'delete', 'copy-exercise'])
 
 const themeFilter = ref('')
+const expandedId = ref('')
+
+const sessionActionTitle = computed(() => (
+  props.pinnedCount
+    ? t('savedTraining.useKeepsPinned', { count: props.pinnedCount })
+    : t('savedTraining.useHint')
+))
 
 const themeChips = computed(() => [
   { id: '', label: t('common.all'), icon: null },
@@ -126,6 +203,31 @@ function confirmDelete(recipe) {
     emit('delete', recipe)
   }
 }
+
+function toggleExpanded(id) {
+  expandedId.value = expandedId.value === id ? '' : id
+}
+
+function blocksFor(recipe) {
+  return describeSavedBlocks(recipe, props.customExercises)
+}
+
+function exerciseTitle(exercise) {
+  return getExerciseTitle(exercise)
+}
+
+function categoryLabel(id) {
+  const label = t(`category.${id}`)
+  return label.startsWith('category.') ? id : label
+}
+
+function copyExercise(block) {
+  if (block.missing || !block.exercise) return
+  emit('copy-exercise', {
+    exercise: block.exercise,
+    durationMin: block.durationMin,
+  })
+}
 </script>
 
 <style scoped>
@@ -142,6 +244,11 @@ function confirmDelete(recipe) {
 }
 
 .count {
+  color: var(--md-on-surface-variant);
+}
+
+.pin-note {
+  margin: 0 0 var(--sp-2);
   color: var(--md-on-surface-variant);
 }
 
@@ -226,6 +333,82 @@ function confirmDelete(recipe) {
 .shared-from {
   margin: var(--sp-1) 0 0;
   color: var(--md-outline);
+}
+
+.saved-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: var(--sp-2);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--md-primary);
+  cursor: pointer;
+}
+
+.saved-toggle .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.saved-exercises {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.saved-exercise {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--md-shape-sm);
+  background: var(--md-surface);
+}
+
+.saved-exercise-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-exercise-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.saved-exercise-index {
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  min-width: 1.2em;
+}
+
+.saved-exercise-pin .material-symbols-rounded,
+.custom-ex-badge .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.saved-exercise-pin {
+  color: var(--md-primary);
+  display: inline-flex;
+}
+
+.custom-ex-badge {
+  display: inline-flex;
+  color: var(--md-on-tertiary-container);
+}
+
+.saved-exercise-meta {
+  margin: 2px 0 0;
+  color: var(--md-on-surface-variant);
+}
+
+.saved-copy {
+  flex-shrink: 0;
 }
 
 .saved-actions {
