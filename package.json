@@ -12,7 +12,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "import:doordebenen": "node scripts/import-doordebenen.mjs"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "^0.2.85",

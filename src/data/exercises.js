@@ -2,6 +2,9 @@
  * Training types (user selection) and exercise categories (session structure).
  */
 import { IMPORTED_RINUS_EXERCISES } from './rinusExercises.generated.js'
+import { composeExerciseCatalog, defineExerciseSource, exerciseActivityLabels } from './sources/defineExerciseSource.js'
+import { voorbeeldbronSource } from './sources/voorbeeldbron.js'
+import { doordebenenSource } from './sources/doordebenen.js'
 
 export const TRAINING_TYPES = [
   { id: 'techniek', label: 'Techniek' },
@@ -1086,20 +1089,46 @@ const CURATED_EXERCISES = [
   },
 ]
 
-/** Curated library plus auto-imported official Rinus drills. */
-export const EXERCISES = [
-  ...CURATED_EXERCISES.map(ex => ({ ...ex, featured: true })),
-  ...IMPORTED_RINUS_EXERCISES,
+/** Runtime library filter id for team-authored drills (not a static pack). */
+export const CUSTOM_EXERCISE_SOURCE_ID = 'custom'
+
+const knvbRinusSource = defineExerciseSource({
+  id: 'knvb-rinus',
+  label: 'KNVB Rinus',
+  attribution: 'KNVB Rinus',
+  homepage: 'https://rinus.knvb.nl/',
+  includeInEngine: true,
+  requireIdPrefix: false,
+  exercises: [
+    ...CURATED_EXERCISES.map(ex => ({ ...ex, featured: true })),
+    ...IMPORTED_RINUS_EXERCISES,
+  ],
+})
+
+/**
+ * Built-in packs, in catalog order. Append a `defineExerciseSource()` result
+ * here to ship another source. See docs/exercise-sources.md.
+ */
+export const EXERCISE_SOURCES = [
+  knvbRinusSource,
+  doordebenenSource,
+  voorbeeldbronSource,
 ]
 
-/** Unique Rinus activity labels present in the catalog (for library filters). */
+/** Curated library, auto-imported Rinus drills, and any extra registered sources. */
+export const EXERCISES = composeExerciseCatalog(EXERCISE_SOURCES)
+
+/** Labels for the library source filter (custom drills are added in the UI). */
+export function listLibrarySources() {
+  return EXERCISE_SOURCES.map(source => ({ id: source.id, label: source.label }))
+}
+
+/** Unique activity labels present in the catalog (for library filters). */
 export function listExerciseActivities(exercises = EXERCISES) {
   const counts = new Map()
   for (const ex of exercises) {
-    for (const activity of ex.rinusActivities ?? []) {
-      const label = String(activity || '').trim()
-      if (!label) continue
-      counts.set(label, (counts.get(label) || 0) + 1)
+    for (const activity of exerciseActivityLabels(ex)) {
+      counts.set(activity, (counts.get(activity) || 0) + 1)
     }
   }
   return [...counts.entries()]

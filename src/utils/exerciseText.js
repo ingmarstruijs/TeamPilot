@@ -54,15 +54,26 @@ function playerBounds(exercise) {
 }
 
 export function getRinusUrl(exercise) {
-  if (isCustomExercise(exercise)) return null
+  if (!exercise || isCustomExercise(exercise)) return null
+  if (exercise.sourceId && exercise.sourceId !== 'knvb-rinus') return null
   const id = rinusIdFor(exercise)
   if (id) return `https://rinus.knvb.nl/nl/exercise/id/${id}`
   return 'https://rinus.knvb.nl/'
 }
 
+/** External page for a non-Rinus pack, when the source provides one. */
+export function getSourceUrl(exercise) {
+  if (!exercise || isCustomExercise(exercise)) return null
+  if (!exercise.sourceId || exercise.sourceId === 'knvb-rinus') return null
+  return exercise.externalUrl || exercise.sourceHomepage || null
+}
+
 export function getRinusSvgUrl(exercise) {
+  if (!exercise) return null
   if (exercise.customSvg) return exercise.customSvg
+  if (exercise.diagramUrl) return exercise.diagramUrl
   if (exercise.rinusSvgUrl) return exercise.rinusSvgUrl
+  if (exercise.sourceId && exercise.sourceId !== 'knvb-rinus') return null
   const id = rinusIdFor(exercise)
   return lookupRinusSvgUrl(exercise.id, id)
 }

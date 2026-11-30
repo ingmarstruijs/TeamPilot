@@ -54,6 +54,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { t } from '@/i18n'
 import {
   ensureRinusDetailMaps,
   getRinusSvgUrl,
@@ -77,21 +78,29 @@ onMounted(async () => {
 })
 
 const svgUrl = computed(() => {
-  if (!mapsReady.value && !props.exercise?.customSvg && !props.exercise?.rinusSvgUrl) {
-    return null
-  }
-  return getRinusSvgUrl(props.exercise)
+  const exercise = props.exercise
+  const ready = mapsReady.value || exercise?.customSvg || exercise?.diagramUrl || exercise?.rinusSvgUrl
+  if (!ready) return null
+  return getRinusSvgUrl(exercise)
 })
 
-const caption = computed(() =>
-  isCustomExercise(props.exercise) ? 'Eigen schema' : 'Schema (KNVB Rinus)'
+const isForeignSource = computed(() =>
+  Boolean(props.exercise?.sourceId && props.exercise.sourceId !== 'knvb-rinus' && !isCustomExercise(props.exercise))
 )
 
-const fallbackText = computed(() =>
-  isCustomExercise(props.exercise)
-    ? 'Geen schema toegevoegd.'
-    : 'Schema niet beschikbaar. Bekijk de oefening in KNVB Rinus.'
-)
+const caption = computed(() => {
+  if (isCustomExercise(props.exercise)) return t('exercise.diagramOwn')
+  if (isForeignSource.value) {
+    return t('exercise.diagramSource', { source: props.exercise.source || '' })
+  }
+  return t('exercise.diagramRinus')
+})
+
+const fallbackText = computed(() => {
+  if (isCustomExercise(props.exercise)) return t('exercise.diagramMissingOwn')
+  if (isForeignSource.value) return t('exercise.diagramMissing')
+  return t('exercise.diagramMissingRinus')
+})
 
 watch(() => props.exercise?.id, () => {
   loadFailed.value = false

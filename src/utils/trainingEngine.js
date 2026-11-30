@@ -1,4 +1,5 @@
-import { EXERCISES } from '@/data/exercises'
+import { CUSTOM_EXERCISE_SOURCE_ID, EXERCISES } from '@/data/exercises'
+import { exerciseActivityLabels } from '@/data/sources/defineExerciseSource.js'
 import { normalizeAgeGroup } from '@/data/formations'
 import { getExerciseTitle, getFootballReality } from '@/utils/exerciseText'
 import {
@@ -73,9 +74,11 @@ export function filterExercises({
   trainingType,
   category,
   categories,
+  engineOnly = false,
 }) {
   const normalizedAge = normalizeAgeGroup(ageGroup)
   return EXERCISES.filter(ex => {
+    if (engineOnly && ex.includeInEngine === false) return false
     const ages = (ex.ageGroups ?? []).map(normalizeAgeGroup)
     if (!ages.includes(normalizedAge)) return false
     if (knvbLevel < ex.minKnvbLevel || knvbLevel > ex.maxKnvbLevel) return false
@@ -99,7 +102,7 @@ const THEME_ACTIVITY_HINTS = {
 function activityBoost(ex, cycleTheme) {
   const hint = THEME_ACTIVITY_HINTS[cycleTheme]
   if (!hint) return 0
-  const haystack = [...(ex.rinusActivities ?? []), ...(ex.rinusObjectives ?? [])].join(' ')
+  const haystack = [...(ex.activities ?? []), ...(ex.rinusActivities ?? []), ...(ex.rinusObjectives ?? [])].join(' ')
   return hint.test(haystack) ? 3 : 0
 }
 
@@ -221,6 +224,7 @@ export function generateTraining({
       trainingType,
       category: slot.category,
       categories: slot.categories,
+      engineOnly: true,
     })
 
     const ex = pickBest(pool, ctx, usedIds, targetMin)
@@ -260,6 +264,7 @@ function exerciseMatchesQuery(ex, query) {
       ex.description,
       ex.setup,
       ex.source,
+      ...(ex.activities ?? []),
       ...(ex.rinusActivities ?? []),
       ...(ex.rinusObjectives ?? []),
     ]
@@ -272,7 +277,7 @@ function exerciseMatchesQuery(ex, query) {
 function exerciseMatchesActivity(ex, activity) {
   if (!activity) return true
   const needle = normalizeSearchText(activity)
-  return (ex.rinusActivities ?? []).some(a => normalizeSearchText(a) === needle)
+  return exerciseActivityLabels(ex).some(a => normalizeSearchText(a) === needle)
 }
 
 /** Browse built-in + optional custom exercises with filters and text search. */
@@ -283,13 +288,18 @@ export function browseExercisesWithFilters({
   trainingType,
   category,
   activity = '',
+  sourceId = '',
   query = '',
   suitableOnly = true,
   customExercises = [],
   minFootballReality = 0,
 }) {
+  const wantCustom = !sourceId || sourceId === CUSTOM_EXERCISE_SOURCE_ID
+  const wantBuiltIn = !sourceId || sourceId !== CUSTOM_EXERCISE_SOURCE_ID
   let builtIn
-  if (suitableOnly) {
+  if (!wantBuiltIn) {
+    builtIn = []
+  } else if (suitableOnly) {
     builtIn = filterExercises({
       ageGroup,
       knvbLevel,
@@ -307,8 +317,11 @@ export function browseExercisesWithFilters({
       return true
     })
   }
+  if (sourceId && sourceId !== CUSTOM_EXERCISE_SOURCE_ID) {
+    builtIn = builtIn.filter(ex => ex.sourceId === sourceId)
+  }
 
-  let custom = [...customExercises]
+  let custom = wantCustom ? [...customExercises] : []
   if (category) custom = custom.filter(ex => ex.category === category)
   if (suitableOnly && playerCount) {
     custom = custom.filter(ex => playerCount >= ex.minPlayers && playerCount <= ex.maxPlayers)

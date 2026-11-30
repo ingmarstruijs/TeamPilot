@@ -408,6 +408,7 @@
             v-model:query="libraryQuery"
             v-model:category="libraryCategory"
             v-model:activity="libraryActivity"
+            v-model:source="librarySource"
             v-model:suitable-only="librarySuitableOnly"
             v-model:min-football-reality="libraryMinReality"
             @preview="openPreview"
@@ -615,6 +616,7 @@ const previewExercise = ref(null)
 const libraryQuery = ref('')
 const libraryCategory = ref('')
 const libraryActivity = ref('')
+const librarySource = ref('')
 const librarySuitableOnly = ref(true)
 const libraryMinReality = ref(0)
 const dragIndex = ref(null)
@@ -1190,6 +1192,7 @@ const filteredExercises = computed(() => {
     playerCount: presentPlayers.value.length || undefined,
     category: libraryCategory.value || undefined,
     activity: libraryActivity.value || undefined,
+    sourceId: librarySource.value || undefined,
     query: libraryQuery.value.trim(),
     suitableOnly: librarySuitableOnly.value,
     minFootballReality: libraryMinReality.value,
@@ -1204,6 +1207,7 @@ function resetLibraryFilters() {
   libraryQuery.value = ''
   libraryCategory.value = ''
   libraryActivity.value = ''
+  librarySource.value = ''
   librarySuitableOnly.value = true
   libraryMinReality.value = 0
 }

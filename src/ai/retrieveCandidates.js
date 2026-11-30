@@ -63,6 +63,7 @@ export function retrieveCandidates(ctx, skeleton = {}, options = {}) {
       playerCount: ctx.playerCount || undefined,
       trainingType: ctx.trainingType,
       category: slot.category,
+      engineOnly: true,
     })
 
     const ranked = [...pool]
