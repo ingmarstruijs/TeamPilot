@@ -128,6 +128,7 @@ describe('Training session row', () => {
     expect(menu.textContent).toContain('Verplaats omhoog')
     expect(menu.textContent).toContain('Verplaats omlaag')
     expect(menu.textContent).toContain('Verwijderen')
+    expect(menu.textContent).toContain('Vasthouden')
   })
 
   it('shows only exercise-specific why notes on the session list', async () => {

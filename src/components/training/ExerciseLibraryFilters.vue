@@ -114,7 +114,7 @@ const props = defineProps({
   category: { type: String, default: '' },
   activity: { type: String, default: '' },
   source: { type: String, default: '' },
-  suitableOnly: { type: Boolean, default: true },
+  suitableOnly: { type: Boolean, default: false },
   minFootballReality: { type: Number, default: 0 },
   resultCount: { type: Number, default: 0 },
 })
@@ -140,7 +140,7 @@ const hasActiveFilters = computed(() =>
     || props.category
     || props.activity
     || props.source
-    || !props.suitableOnly
+    || props.suitableOnly
     || props.minFootballReality
   )
 )

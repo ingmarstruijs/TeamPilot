@@ -3,8 +3,10 @@
  */
 import { IMPORTED_RINUS_EXERCISES } from './rinusExercises.generated.js'
 import { composeExerciseCatalog, defineExerciseSource, exerciseActivityLabels } from './sources/defineExerciseSource.js'
-import { voorbeeldbronSource } from './sources/voorbeeldbron.js'
 import { doordebenenSource } from './sources/doordebenen.js'
+
+/** Pack id for KNVB Rinus. Session generation reads only this source. */
+export const RINUS_SOURCE_ID = 'knvb-rinus'
 
 export const TRAINING_TYPES = [
   { id: 'techniek', label: 'Techniek' },
@@ -1093,7 +1095,7 @@ const CURATED_EXERCISES = [
 export const CUSTOM_EXERCISE_SOURCE_ID = 'custom'
 
 const knvbRinusSource = defineExerciseSource({
-  id: 'knvb-rinus',
+  id: RINUS_SOURCE_ID,
   label: 'KNVB Rinus',
   attribution: 'KNVB Rinus',
   homepage: 'https://rinus.knvb.nl/',
@@ -1112,7 +1114,6 @@ const knvbRinusSource = defineExerciseSource({
 export const EXERCISE_SOURCES = [
   knvbRinusSource,
   doordebenenSource,
-  voorbeeldbronSource,
 ]
 
 /** Curated library, auto-imported Rinus drills, and any extra registered sources. */

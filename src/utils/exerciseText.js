@@ -91,6 +91,17 @@ export function getFootballReality(exercise) {
   return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null
 }
 
+/** Library row heights. Drills without a rating do not reserve a ball row. */
+export function libraryRowHeight(exercise) {
+  const title = getExerciseTitle(exercise) || ''
+  const wrapped = title.length > 36
+  const rated = getFootballReality(exercise) != null
+  if (rated && wrapped) return 104
+  if (rated) return 88
+  if (wrapped) return 80
+  return 64
+}
+
 export function getInjuryPrevention(exercise) {
   if (!exercise || isCustomExercise(exercise)) return null
   const n = getRinusMeta(exercise)?.injuryPrevention

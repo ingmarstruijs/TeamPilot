@@ -21,6 +21,7 @@ export function buildSkeletonFromRules(ctx) {
     cycleWeek: ctx.cycleWeek,
     recentIds: ctx.recentExerciseIds ?? [],
     presentPlayers: ctx.presentPlayers ?? [],
+    pinnedBlocks: ctx.pinnedBlocks ?? [],
   })
 }
 

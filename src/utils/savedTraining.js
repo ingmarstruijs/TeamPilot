@@ -35,6 +35,7 @@ export function blocksToSerializable(blocks) {
   return blocks.map(b => ({
     exerciseId: b.exercise.id,
     durationMin: b.durationMin,
+    ...(b.pinned ? { pinned: true } : {}),
     ...(b.ai ? { ai: b.ai } : {}),
   }))
 }
@@ -45,7 +46,7 @@ export function resolveSavedBlocks(recipe, customExercises = []) {
     .map(b => {
       const exercise = getExerciseById(b.exerciseId, customExercises)
       if (!exercise) return null
-      return { exercise, durationMin: b.durationMin }
+      return { exercise, durationMin: b.durationMin, pinned: Boolean(b.pinned) }
     })
     .filter(Boolean)
 }
