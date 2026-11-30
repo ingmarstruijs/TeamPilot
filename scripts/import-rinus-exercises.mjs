@@ -32,7 +32,9 @@ const IMPORT_PLAN = [
  * Full rebuild of the generated batch: only dedupe against curated (non-rinus-*)
  * drills so raising IMPORT_PLAN limits replaces the whole generated file cleanly.
  */
-const CURATED_EXERCISES = ALL_EXERCISES.filter(ex => !String(ex.id).startsWith('rinus-'))
+const CURATED_EXERCISES = ALL_EXERCISES.filter(ex =>
+  (ex.sourceId == null || ex.sourceId === 'knvb-rinus') && !String(ex.id).startsWith('rinus-'),
+)
 const CURATED_RINUS_IDS = Object.fromEntries(
   Object.entries(RINUS_ID_MAP).filter(([id]) => !String(id).startsWith('rinus-')),
 )

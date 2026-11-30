@@ -7,12 +7,14 @@
           :query="query"
           :category="category"
           :activity="activity"
+          :source="source"
           :suitable-only="suitableOnly"
           :min-football-reality="minFootballReality"
           :result-count="exercises.length"
           @update:query="$emit('update:query', $event)"
           @update:category="$emit('update:category', $event)"
           @update:activity="$emit('update:activity', $event)"
+          @update:source="$emit('update:source', $event)"
           @update:suitable-only="$emit('update:suitableOnly', $event)"
           @update:min-football-reality="$emit('update:minFootballReality', $event)"
           @reset="$emit('reset-filters')"
@@ -39,7 +41,7 @@
                   <span class="manual-title-text">{{ getExerciseTitle(ex) }}</span>
                 </p>
                 <p class="md-body-sm manual-meta">
-                  {{ categoryLabel(ex.category) }} · {{ ex.durationMin }} min · {{ playerRangeLabel(ex) }}
+                  {{ categoryLabel(ex.category) }} · {{ ex.durationMin }} min · {{ playerRangeLabel(ex) }}<template v-if="foreignSourceLabel(ex)"> · {{ foreignSourceLabel(ex) }}</template>
                 </p>
                 <FootballRealityRating :rating="getFootballReality(ex)" />
               </div>
@@ -93,6 +95,7 @@ const props = defineProps({
   query: { type: String, default: '' },
   category: { type: String, default: '' },
   activity: { type: String, default: '' },
+  source: { type: String, default: '' },
   suitableOnly: { type: Boolean, default: true },
   minFootballReality: { type: Number, default: 0 },
   sidebar: { type: Boolean, default: false },
@@ -105,6 +108,7 @@ defineEmits([
   'update:query',
   'update:category',
   'update:activity',
+  'update:source',
   'update:suitableOnly',
   'update:minFootballReality',
   'reset-filters',
@@ -158,6 +162,11 @@ onUnmounted(() => {
 
 function categoryLabel(id) {
   return t(`category.${id}`)
+}
+
+function foreignSourceLabel(ex) {
+  if (!ex?.sourceId || ex.sourceId === 'knvb-rinus' || isCustomExercise(ex)) return ''
+  return ex.source || ''
 }
 </script>
 

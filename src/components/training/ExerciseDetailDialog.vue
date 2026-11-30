@@ -164,6 +164,9 @@
           </div>
 
           <footer class="exercise-detail-footer">
+            <p v-if="showSourceLine" class="source-line md-label-sm">
+              {{ t('exercise.source', { source: resolvedExercise.source }) }}
+            </p>
             <a
               v-if="rinusUrl"
               :href="rinusUrl"
@@ -173,6 +176,16 @@
             >
               <span class="material-symbols-rounded" aria-hidden="true">open_in_new</span>
               {{ t('exercise.viewRinus') }}
+            </a>
+            <a
+              v-else-if="sourceUrl"
+              :href="sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rinus-link btn btn-tonal"
+            >
+              <span class="material-symbols-rounded" aria-hidden="true">open_in_new</span>
+              {{ t('exercise.viewSource') }}
             </a>
 
             <button
@@ -216,6 +229,7 @@ import {
   getInjuryPrevention,
   getRinusRules,
   getRinusUrl,
+  getSourceUrl,
   isCustomExercise,
   playerRangeLabel,
 } from '@/utils/exerciseText'
@@ -341,6 +355,15 @@ const rules = computed(() => {
 const rinusUrl = computed(() =>
   resolvedExercise.value ? getRinusUrl(resolvedExercise.value) : null
 )
+
+const sourceUrl = computed(() =>
+  resolvedExercise.value ? getSourceUrl(resolvedExercise.value) : null
+)
+
+const showSourceLine = computed(() => {
+  const exercise = resolvedExercise.value
+  return Boolean(exercise?.sourceId && exercise.sourceId !== 'knvb-rinus' && exercise.source)
+})
 
 const footballReality = computed(() =>
   resolvedExercise.value ? getFootballReality(resolvedExercise.value) : null
@@ -646,6 +669,12 @@ onUnmounted(() => {
   border-radius: inherit;
   background: var(--md-primary);
   transition: width 0.2s ease;
+}
+
+.source-line {
+  width: 100%;
+  margin: 0;
+  color: var(--md-on-surface-variant);
 }
 
 .exercise-detail-footer {

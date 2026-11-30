@@ -41,6 +41,22 @@
       </div>
     </div>
 
+    <div class="filters-row filters-row--single">
+      <div class="filter-select-wrap">
+        <select
+          class="filter-select"
+          :value="source"
+          :aria-label="t('library.source')"
+          @change="$emit('update:source', $event.target.value)"
+        >
+          <option value="">{{ t('library.allSources') }}</option>
+          <option v-for="s in sourceOptions" :key="s.id" :value="s.id">{{ s.label }}</option>
+          <option value="custom">{{ t('training.customExercise') }}</option>
+        </select>
+        <span class="material-symbols-rounded filter-select-chevron" aria-hidden="true">expand_more</span>
+      </div>
+    </div>
+
     <div v-if="activityOptions.length" class="filters-row filters-row--single">
       <div class="filter-select-wrap">
         <select
@@ -90,13 +106,14 @@
 
 <script setup>
 import { computed } from 'vue'
-import { EXERCISE_CATEGORIES, listExerciseActivities } from '@/data/exercises'
+import { CUSTOM_EXERCISE_SOURCE_ID, EXERCISE_CATEGORIES, listExerciseActivities, listLibrarySources } from '@/data/exercises'
 import { t } from '@/i18n'
 
 const props = defineProps({
   query: { type: String, default: '' },
   category: { type: String, default: '' },
   activity: { type: String, default: '' },
+  source: { type: String, default: '' },
   suitableOnly: { type: Boolean, default: true },
   minFootballReality: { type: Number, default: 0 },
   resultCount: { type: Number, default: 0 },
@@ -106,6 +123,7 @@ defineEmits([
   'update:query',
   'update:category',
   'update:activity',
+  'update:source',
   'update:suitableOnly',
   'update:minFootballReality',
   'reset',
@@ -114,11 +132,14 @@ defineEmits([
 /** Cap the dropdown so it stays usable on phone; search still covers the rest. */
 const activityOptions = computed(() => listExerciseActivities().slice(0, 40))
 
+const sourceOptions = listLibrarySources().filter(source => source.id !== CUSTOM_EXERCISE_SOURCE_ID)
+
 const hasActiveFilters = computed(() =>
   Boolean(
     props.query
     || props.category
     || props.activity
+    || props.source
     || !props.suitableOnly
     || props.minFootballReality
   )

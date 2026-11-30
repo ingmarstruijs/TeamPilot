@@ -77,6 +77,10 @@ node scripts/sync-rinus-content.mjs       # refresh SVG / spelregels / metadata 
 
 `sync-rinus-content.mjs` regenerates `src/data/rinusSvgMap.js`, `rinusRulesMap.js`, and `rinusMetaMap.js`. Requires network access.
 
+### Add another exercise source
+
+Built-in drills are grouped by source. KNVB Rinus stays the default pack. A new offline pack is a module under `src/data/sources/`, registered in `EXERCISE_SOURCES`. The library filter **Bron** lists every pack plus custom drills. See [docs/exercise-sources.md](docs/exercise-sources.md). `Voorbeeldbron` on the exercise-sources branch is the reference pack (library only, not used by auto-generate).
+
 ## Sharing
 
 ### Lineup link

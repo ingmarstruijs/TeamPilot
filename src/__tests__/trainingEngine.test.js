@@ -154,7 +154,9 @@ describe('trainingEngine', () => {
       activity,
     })
     expect(results.length).toBeGreaterThan(0)
-    expect(results.every(ex => ex.rinusActivities?.includes(activity))).toBe(true)
+    expect(results.every(ex =>
+      (ex.rinusActivities ?? []).includes(activity) || (ex.activities ?? []).includes(activity)
+    )).toBe(true)
   })
 
   it('matches legacy JO age tags on exercises when team uses O*', () => {

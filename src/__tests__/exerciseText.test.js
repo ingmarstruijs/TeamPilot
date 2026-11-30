@@ -91,25 +91,27 @@ describe('exercise library', () => {
     expect(EXERCISES.length).toBeGreaterThanOrEqual(140)
   })
 
-  it('maps every exercise to a Rinus page', () => {
-    for (const ex of EXERCISES) {
+  it('maps every KNVB Rinus exercise to a Rinus page', () => {
+    const rinus = EXERCISES.filter(ex => ex.sourceId === 'knvb-rinus')
+    expect(rinus.length).toBeGreaterThan(140)
+    for (const ex of rinus) {
       expect(RINUS_ID_MAP[ex.id] ?? ex.rinusId).toBeTruthy()
     }
   })
 
-  it('maps every exercise to a Rinus diagram SVG', () => {
-    for (const ex of EXERCISES) {
+  it('maps every KNVB Rinus exercise to a Rinus diagram SVG', () => {
+    for (const ex of EXERCISES.filter(ex => ex.sourceId === 'knvb-rinus')) {
       expect(getRinusSvgUrl(ex)).toMatch(/^https:\/\/cdn-rinusha.*\.svg$/)
     }
   })
 
-  it('maps every exercise to Rinus spelregels', () => {
-    for (const ex of EXERCISES) {
+  it('maps every KNVB Rinus exercise to Rinus spelregels', () => {
+    for (const ex of EXERCISES.filter(ex => ex.sourceId === 'knvb-rinus')) {
       expect(getRinusRules(ex).length).toBeGreaterThan(0)
     }
   })
 
-  it('maps every exercise to Rinus display metadata', () => {
+  it('maps every exercise to display metadata', () => {
     for (const ex of EXERCISES) {
       expect(getExerciseTitle(ex)).toBeTruthy()
       expect(buildExerciseDescription(ex, ex.minPlayers)).toBeTruthy()
