@@ -64,7 +64,7 @@ Bron voor O11, O12 en O13, geïndexeerd vanaf:
 - https://www.doordebenen.nl/voetbaloefeningen/jo12/
 - https://www.doordebenen.nl/voetbaloefeningen/jo13/
 
-Dezelfde titel op meerdere pagina’s wordt één oefening met die leeftijden. In de bibliotheek staat een korte eigen samenvatting. Veldschets en organisatie blijven op Doordebenen; de detailknop opent hun pagina of PDF. `includeInEngine` staat uit, zodat automatisch plannen op KNVB Rinus blijft.
+Dezelfde titel op meerdere pagina’s wordt één oefening met die leeftijden. In de bibliotheek staat een korte eigen samenvatting. Het schema is de afbeelding op Doordebenen (bijvoorbeeld `Tic-Tac-Toe.png`); het bestand zelf blijft daar staan. De detailknop opent hun pagina of PDF. `includeInEngine` staat uit, zodat automatisch plannen op KNVB Rinus blijft.
 
 ```bash
 npm run import:doordebenen

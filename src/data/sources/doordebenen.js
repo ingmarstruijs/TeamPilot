@@ -86,6 +86,7 @@ export function buildDoordebenenExercises(index = DOORDEBENEN_INDEX) {
       setup: DOORDEBENEN_SETUP,
       activities: activitiesFor(row.title, row.sections),
       cycleThemes: CYCLE_THEMES[category] ?? ['techniek'],
+      diagramUrl: row.diagramUrl,
       externalUrl: row.externalUrl,
       featured: false,
     }

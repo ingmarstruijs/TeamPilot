@@ -7,7 +7,7 @@ import { composeExerciseCatalog, defineExerciseSource } from '../data/sources/de
 import { categoryForDoordebenen } from '../data/sources/doordebenen.js'
 import { mergeDoordebenenPages } from '../../scripts/import-doordebenen.mjs'
 import { browseExercisesWithFilters, generateTraining } from '../utils/trainingEngine'
-import { getRinusUrl, getSourceUrl } from '../utils/exerciseText'
+import { getRinusSvgUrl, getRinusUrl, getSourceUrl } from '../utils/exerciseText'
 
 const baseExercise = {
   title: 'Testdrill',
@@ -66,8 +66,15 @@ describe('exercise sources', () => {
     const tic = pack.find(ex => ex.id === 'doordebenen-tic-tac-toe')
     expect(tic.ageGroups).toEqual(['O12'])
     expect(tic.category).toBe('partijvorm')
+    expect(tic.diagramUrl).toBe('https://www.doordebenen.nl/wp-content/uploads/2023/11/Tic-Tac-Toe.png')
+    expect(getRinusSvgUrl(tic)).toBe(tic.diagramUrl)
     expect(getRinusUrl(tic)).toBeNull()
     expect(getSourceUrl(tic)).toBe('https://www.doordebenen.nl/wp-content/uploads/2023/11/Tic-Tac-Toe.pdf')
+    expect(pack.every(ex => ex.diagramUrl?.startsWith('https://www.doordebenen.nl/wp-content/uploads/'))).toBe(true)
+
+    const diagram = mount(ExerciseDiagram, { props: { exercise: tic, zoomable: false } })
+    expect(diagram.get('img').attributes('src')).toBe(tic.diagramUrl)
+    expect(diagram.text()).toContain('Schema (Doordebenen)')
 
     const o8 = browseExercisesWithFilters({
       ageGroup: 'O8',

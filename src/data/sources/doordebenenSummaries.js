@@ -52,4 +52,4 @@ export const DOORDEBENEN_SUMMARIES = {
   'joggen-en-sprinten': 'Rondjes om een groot vak, met op aangegeven zijden een sprint.',
 }
 
-export const DOORDEBENEN_SETUP = 'Veldschets en volledige organisatie staan bij Doordebenen.'
+export const DOORDEBENEN_SETUP = 'De volledige organisatie staat bij Doordebenen.'

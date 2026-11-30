@@ -78,10 +78,10 @@ onMounted(async () => {
 })
 
 const svgUrl = computed(() => {
-  if (!mapsReady.value && !props.exercise?.customSvg && !props.exercise?.rinusSvgUrl) {
-    return null
-  }
-  return getRinusSvgUrl(props.exercise)
+  const exercise = props.exercise
+  const ready = mapsReady.value || exercise?.customSvg || exercise?.diagramUrl || exercise?.rinusSvgUrl
+  if (!ready) return null
+  return getRinusSvgUrl(exercise)
 })
 
 const isForeignSource = computed(() =>

@@ -69,8 +69,11 @@ export function getSourceUrl(exercise) {
 }
 
 export function getRinusSvgUrl(exercise) {
+  if (!exercise) return null
   if (exercise.customSvg) return exercise.customSvg
+  if (exercise.diagramUrl) return exercise.diagramUrl
   if (exercise.rinusSvgUrl) return exercise.rinusSvgUrl
+  if (exercise.sourceId && exercise.sourceId !== 'knvb-rinus') return null
   const id = rinusIdFor(exercise)
   return lookupRinusSvgUrl(exercise.id, id)
 }
