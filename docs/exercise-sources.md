@@ -1,15 +1,14 @@
 # Nieuwe bron voor trainingsoefeningen
 
-De bibliotheek is een catalogus van **bronnen**. KNVB Rinus is de eerste bron. Een extra bron is een statisch pakket: geen live request in de app, wel dezelfde filters, detailweergave en (optioneel) de trainingsgenerator.
+De bibliotheek is een catalogus van **bronnen**. KNVB Rinus is de bron voor **Training maken** en de AI-coach. Een extra bron is een statisch pakket: geen live request in de app, wel dezelfde filters en detailweergave. Die drills kies je zelf; ze blijven staan als je daarna de rest laat aanvullen.
 
-`Voorbeeldbron` is het referentiepakket: twee eigen drills, buiten de generator. `Doordebenen` is de eerste echte extra bron (JO11–JO13).
+`Doordebenen` is de extra bron voor JO11–JO13.
 
 ## Bron toevoegen
 
-1. Kopieer `src/data/sources/voorbeeldbron.js` naar bijvoorbeeld `src/data/sources/clubHandboek.js`.
-2. Pas `id`, `label` en `attribution` aan. `id` is kebab-case en wordt het verplichte voorvoegsel van elke oefening-id (`club-handboek-rondo`).
-3. Zet `includeInEngine` op `true` als de generator en de AI-coach uit dit pakket mogen kiezen. `false` houdt de drills alleen in de bibliotheek.
-4. Registreer de export in `EXERCISE_SOURCES` in `src/data/exercises.js`.
+1. Maak `src/data/sources/clubHandboek.js` naar het voorbeeld hieronder. `src/data/sources/doordebenen.js` is het uitgewerkte pakket.
+2. Zet `id`, `label` en `attribution`. `id` is kebab-case en wordt het verplichte voorvoegsel van elke oefening-id (`club-handboek-rondo`).
+3. Registreer de export in `EXERCISE_SOURCES` in `src/data/exercises.js`.
 
 ```js
 export const clubHandboekSource = defineExerciseSource({
@@ -17,7 +16,6 @@ export const clubHandboekSource = defineExerciseSource({
   label: 'Clubhandboek',
   attribution: 'Clubhandboek',
   homepage: 'https://example.com/handboek', // optioneel, knop in het detail
-  includeInEngine: false,
   exercises: [
     {
       id: 'club-handboek-rondo',
@@ -50,7 +48,7 @@ Gereserveerde ids: `custom`, `generated`, `library`, `rinus`. Die horen bij eige
 | Id | bestaand, geen verplicht voorvoegsel | `${sourceId}-…` | `custom-…` |
 | Rinus-pagina, SVG-CDN, ratings | ja | nee | nee |
 | Bibliotheekfilter **Bron** | ja | ja | ja (`Eigen oefening`) |
-| Generator / AI-retrieval | ja | alleen bij `includeInEngine: true` | nee (handmatig) |
+| Generator / AI-retrieval | ja | nee, alleen handmatig in de sessie | nee (handmatig) |
 
 Een oefening zonder Rinus-id krijgt geen link naar rinus.knvb.nl. Een `homepage` of `externalUrl` wordt de knop **Bekijk bij de bron**.
 
@@ -64,7 +62,7 @@ Bron voor O11, O12 en O13, geïndexeerd vanaf:
 - https://www.doordebenen.nl/voetbaloefeningen/jo12/
 - https://www.doordebenen.nl/voetbaloefeningen/jo13/
 
-Dezelfde titel op meerdere pagina’s wordt één oefening met die leeftijden. In de bibliotheek staat een korte eigen samenvatting. Het schema is de afbeelding op Doordebenen (bijvoorbeeld `Tic-Tac-Toe.png`); het bestand zelf blijft daar staan. De detailknop opent hun pagina of PDF. `includeInEngine` staat uit, zodat automatisch plannen op KNVB Rinus blijft.
+Dezelfde titel op meerdere pagina’s wordt één oefening met die leeftijden. In de bibliotheek staat een korte eigen samenvatting. Het schema is de afbeelding op Doordebenen (bijvoorbeeld `Tic-Tac-Toe.png`); het bestand zelf blijft daar staan. De detailknop opent hun pagina of PDF. Automatisch plannen blijft op KNVB Rinus.
 
 ```bash
 npm run import:doordebenen

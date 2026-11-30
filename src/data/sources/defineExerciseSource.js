@@ -40,7 +40,8 @@ const REQUIRED_FIELDS = [
  * @param {string} def.label            Library filter label
  * @param {string} def.attribution      Default `exercise.source` text
  * @param {string|null} [def.homepage]  Optional catalog link when an exercise has no own URL
- * @param {boolean} [def.includeInEngine=true]  Auto-generate and AI retrieval
+ * @param {boolean} [def.includeInEngine=true]  Stored on each drill. The session generator
+ *   still only picks KNVB Rinus (`knvb-rinus`), whatever this flag says.
  * @param {boolean} [def.requireIdPrefix=true]
  * @param {object[]} def.exercises
  */

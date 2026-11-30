@@ -39,5 +39,6 @@ export function buildCoachContext(input) {
     balance,
     feet,
     locale: 'nl',
+    pinnedBlocks: Array.isArray(input.pinnedBlocks) ? input.pinnedBlocks : [],
   }
 }

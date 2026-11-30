@@ -295,6 +295,9 @@
                   {{ sessionBlocks.length }}
                   {{ sessionBlocks.length === 1 ? t('word.exercise') : t('word.exercises') }}
                   · {{ sessionTiming.totalMin }}/{{ durationMin }} {{ t('common.min') }}
+                  <template v-if="pinnedCount">
+                    · {{ t('training.pinnedCount', { count: pinnedCount }) }}
+                  </template>
                 </p>
               </header>
 
@@ -332,6 +335,13 @@
                     >
                       <p class="md-title-sm session-title">
                         <span class="session-index md-label-sm">{{ i + 1 }}</span>
+                        <span
+                          v-if="block.pinned"
+                          class="session-pin"
+                          :title="t('training.pinnedHint')"
+                        >
+                          <span class="material-symbols-rounded" aria-hidden="true">push_pin</span>
+                        </span>
                         <span
                           v-if="isCustomExercise(block.exercise)"
                           class="custom-ex-badge"
@@ -463,6 +473,15 @@
         >
           <span class="material-symbols-rounded" aria-hidden="true">keyboard_arrow_down</span>
           {{ t('training.moveDown') }}
+        </button>
+        <button
+          type="button"
+          class="session-more-item"
+          role="menuitem"
+          @click.stop="onTogglePinFromMenu(openRowMenu)"
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">push_pin</span>
+          {{ sessionBlocks[openRowMenu]?.pinned ? t('training.unpin') : t('training.pin') }}
         </button>
         <button
           type="button"
@@ -617,7 +636,7 @@ const libraryQuery = ref('')
 const libraryCategory = ref('')
 const libraryActivity = ref('')
 const librarySource = ref('')
-const librarySuitableOnly = ref(true)
+const librarySuitableOnly = ref(false)
 const libraryMinReality = ref(0)
 const dragIndex = ref(null)
 const dragOverIndex = ref(null)
@@ -740,9 +759,14 @@ const startSettingsSummaryParts = computed(() => {
   return parts
 })
 
-const generateButtonLabel = computed(() =>
-  localLlmReady.value ? t('training.makeAi') : t('training.make')
-)
+const pinnedCount = computed(() => sessionBlocks.value.filter(block => block.pinned).length)
+
+const generateButtonLabel = computed(() => {
+  if (pinnedCount.value) {
+    return localLlmReady.value ? t('training.fillRestAi') : t('training.fillRest')
+  }
+  return localLlmReady.value ? t('training.makeAi') : t('training.make')
+})
 
 async function refreshCoachMode() {
   const prefs = readAiPreferences()
@@ -767,7 +791,7 @@ function onMorePointerDown(index, e) {
     return
   }
   const rect = e.currentTarget.getBoundingClientRect()
-  const opensUp = window.innerHeight - rect.bottom < 168
+  const opensUp = window.innerHeight - rect.bottom < 220
   openRowMenu.value = index
   rowMenuStyle.value = opensUp
     ? {
@@ -790,6 +814,16 @@ function onMoveFromMenu(index, delta) {
 function onRemoveFromMenu(index) {
   removeBlock(index)
   closeRowMenu()
+}
+
+function onTogglePinFromMenu(index) {
+  const block = sessionBlocks.value[index]
+  if (!block) return
+  const copy = [...sessionBlocks.value]
+  copy[index] = { ...block, pinned: !block.pinned }
+  sessionBlocks.value = copy
+  closeRowMenu()
+  persistDraft()
 }
 
 function onDocPointerDown(e) {
@@ -974,12 +1008,7 @@ function loadDraft() {
     .map(b => {
       const exercise = getExerciseById(b.exerciseId, customList)
       if (!exercise) return null
-      return {
-        uid: nextBlockUid++,
-        exercise,
-        durationMin: b.durationMin,
-        ...(b.ai ? { ai: b.ai } : {}),
-      }
+      return makeBlock(exercise, b.durationMin, b.ai, { pinned: Boolean(b.pinned) })
     })
     .filter(Boolean)
   coachBriefing.value = typeof draft.coachBriefing === 'string' ? draft.coachBriefing : ''
@@ -1004,6 +1033,7 @@ function persistDraft() {
     blocks: sessionBlocks.value.map(b => ({
       exerciseId: b.exercise.id,
       durationMin: b.durationMin,
+      ...(b.pinned ? { pinned: true } : {}),
       ...(b.ai ? { ai: b.ai } : {}),
     })),
   })
@@ -1014,7 +1044,7 @@ function applyPlanToSession(plan, { markFresh = true, snackbar = false, record =
     customExercises: store.getCustomExercises(store.activeTeamId),
     ageGroup: activeTeam.value.ageGroup,
   })
-  sessionBlocks.value = hydrated.map(b => makeBlock(b.exercise, b.durationMin, b.ai))
+  sessionBlocks.value = hydrated.map(b => makeBlock(b.exercise, b.durationMin, b.ai, { pinned: b.pinned }))
   coachBriefing.value = plan.coachBriefing ?? ''
   coachEngine.value = plan.engine ?? 'rules'
   startPanelOpen.value = false
@@ -1030,7 +1060,10 @@ function applyPlanToSession(plan, { markFresh = true, snackbar = false, record =
   activeTab.value = 'session'
   if (snackbar) {
     const total = hydrated.reduce((s, b) => s + b.durationMin, 0)
-    showSnackbar(t('training.ready', { count: hydrated.length, min: total }))
+    const kept = hydrated.filter(b => b.pinned).length
+    showSnackbar(kept
+      ? t('training.filled', { kept, count: hydrated.length, min: total })
+      : t('training.ready', { count: hydrated.length, min: total }))
   }
   return hydrated
 }
@@ -1052,13 +1085,20 @@ function resumeAiJobIfNeeded() {
   }
 }
 
-function makeBlock(exercise, durationMin, ai = null) {
+function makeBlock(exercise, durationMin, ai = null, { pinned = false } = {}) {
   return {
     uid: nextBlockUid++,
     exercise,
     durationMin,
+    ...(pinned ? { pinned: true } : {}),
     ...(ai ? { ai } : {}),
   }
+}
+
+function pinnedBlocksForGenerate() {
+  return sessionBlocks.value
+    .filter(block => block.pinned)
+    .map(block => ({ exercise: block.exercise, durationMin: block.durationMin }))
 }
 
 function reorderBlocks(from, to) {
@@ -1208,7 +1248,7 @@ function resetLibraryFilters() {
   libraryCategory.value = ''
   libraryActivity.value = ''
   librarySource.value = ''
-  librarySuitableOnly.value = true
+  librarySuitableOnly.value = false
   libraryMinReality.value = 0
 }
 
@@ -1268,6 +1308,7 @@ async function generate() {
         cycleWeek: syncedCycleWeek.value,
         presentPlayers: presentPlayers.value,
         recentExerciseIds: trainingState.value.recentExerciseIds ?? [],
+        pinnedBlocks: pinnedBlocksForGenerate(),
       })
       const coach = await createCoach()
       const plan = await orchestrateSession(ctx, coach, {
@@ -1304,8 +1345,10 @@ async function generate() {
     cycleWeek: syncedCycleWeek.value,
     recentIds: trainingState.value.recentExerciseIds ?? [],
     presentPlayers: presentPlayers.value,
+    pinnedBlocks: pinnedBlocksForGenerate(),
   })
-  sessionBlocks.value = result.blocks.map(b => makeBlock(b.exercise, b.durationMin))
+  const kept = result.blocks.filter(block => block.pinned).length
+  sessionBlocks.value = result.blocks.map(b => makeBlock(b.exercise, b.durationMin, null, { pinned: b.pinned }))
   coachBriefing.value = ''
   startPanelOpen.value = false
   activeSavedTrainingId.value = null
@@ -1315,7 +1358,9 @@ async function generate() {
   )
   persistDraft()
   activeTab.value = 'session'
-  showSnackbar(t('training.generated', { count: result.blocks.length, min: result.totalMin }))
+  showSnackbar(kept
+    ? t('training.filled', { kept, count: result.blocks.length, min: result.totalMin })
+    : t('training.generated', { count: result.blocks.length, min: result.totalMin }))
 }
 
 function markSessionFresh() {
@@ -1387,7 +1432,7 @@ function loadRecipeIntoSession(recipe) {
   trainingType.value = recipe.trainingType
   typeFollowsTheme.value = recipe.trainingType === mappedTypeForCurrentWeek()
   durationMin.value = recipe.durationMin
-  sessionBlocks.value = resolved.map(b => makeBlock(b.exercise, b.durationMin))
+  sessionBlocks.value = resolved.map(b => makeBlock(b.exercise, b.durationMin, null, { pinned: b.pinned }))
   coachBriefing.value = ''
   startPanelOpen.value = false
   activeSavedTrainingId.value = recipe.id
@@ -1508,7 +1553,7 @@ function shareTraining() {
 
 function addManualExercise(ex) {
   const position = sessionBlocks.value.length + 1
-  const block = makeBlock(ex, ex.durationMin)
+  const block = makeBlock(ex, ex.durationMin, null, { pinned: true })
   sessionBlocks.value = [...sessionBlocks.value, block]
   highlightUid.value = block.uid
   if (highlightTimer) clearTimeout(highlightTimer)
@@ -2135,6 +2180,19 @@ function addFromPreview(ex) {
   min-width: 0;
   width: 100%;
   line-height: 1.35;
+}
+
+.session-pin {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--md-primary);
+  margin-top: 1px;
+}
+
+.session-pin .material-symbols-rounded {
+  font-size: 16px;
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
 }
 
 .session-title-text {

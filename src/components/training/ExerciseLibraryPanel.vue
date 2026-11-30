@@ -30,7 +30,7 @@
             v-for="ex in visibleExercises"
             :key="ex.id"
             class="manual-item"
-            :style="{ position: 'absolute', top: `${ex._virtualTop}px`, left: 0, right: 0 }"
+            :style="{ position: 'absolute', top: `${ex._virtualTop}px`, height: `${ex._rowHeight}px`, left: 0, right: 0 }"
           >
             <button type="button" class="manual-item-main" @click="$emit('preview', ex)">
               <div class="manual-item-body">
@@ -43,7 +43,7 @@
                 <p class="md-body-sm manual-meta">
                   {{ categoryLabel(ex.category) }} · {{ ex.durationMin }} min · {{ playerRangeLabel(ex) }}<template v-if="foreignSourceLabel(ex)"> · {{ foreignSourceLabel(ex) }}</template>
                 </p>
-                <FootballRealityRating :rating="getFootballReality(ex)" />
+                <FootballRealityRating v-if="getFootballReality(ex)" :rating="getFootballReality(ex)" />
               </div>
             </button>
             <div class="manual-item-actions">
@@ -84,9 +84,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import ExerciseLibraryFilters from '@/components/training/ExerciseLibraryFilters.vue'
 import FootballRealityRating from '@/components/training/FootballRealityRating.vue'
 import { t } from '@/i18n'
-import { getExerciseTitle, getFootballReality, isCustomExercise, playerRangeLabel } from '@/utils/exerciseText'
+import { getExerciseTitle, getFootballReality, isCustomExercise, libraryRowHeight, playerRangeLabel } from '@/utils/exerciseText'
 
-const ROW_HEIGHT = 88
 const OVERSCAN = 6
 
 const props = defineProps({
@@ -96,7 +95,7 @@ const props = defineProps({
   category: { type: String, default: '' },
   activity: { type: String, default: '' },
   source: { type: String, default: '' },
-  suitableOnly: { type: Boolean, default: true },
+  suitableOnly: { type: Boolean, default: false },
   minFootballReality: { type: Number, default: 0 },
   sidebar: { type: Boolean, default: false },
 })
@@ -119,19 +118,36 @@ const scrollTop = ref(0)
 const viewportHeight = ref(480)
 
 const nextPosition = computed(() => props.sessionBlocks.length + 1)
-const virtualTotalHeight = computed(() => props.exercises.length * ROW_HEIGHT)
+
+const rowLayout = computed(() => {
+  let top = 0
+  const rows = props.exercises.map(exercise => {
+    const height = libraryRowHeight(exercise)
+    const row = { top, height }
+    top += height
+    return row
+  })
+  return { rows, total: top }
+})
+
+const virtualTotalHeight = computed(() => rowLayout.value.total)
 
 const visibleExercises = computed(() => {
-  const total = props.exercises.length
+  const { rows } = rowLayout.value
+  const total = rows.length
   if (!total) return []
-  const start = Math.max(0, Math.floor(scrollTop.value / ROW_HEIGHT) - OVERSCAN)
-  const end = Math.min(
-    total,
-    Math.ceil((scrollTop.value + viewportHeight.value) / ROW_HEIGHT) + OVERSCAN,
-  )
+  const viewTop = scrollTop.value
+  const viewBottom = scrollTop.value + viewportHeight.value
+  let start = 0
+  while (start < total && rows[start].top + rows[start].height < viewTop) start++
+  let end = start
+  while (end < total && rows[end].top < viewBottom) end++
+  start = Math.max(0, start - OVERSCAN)
+  end = Math.min(total, end + OVERSCAN)
   return props.exercises.slice(start, end).map((ex, i) => ({
     ...ex,
-    _virtualTop: (start + i) * ROW_HEIGHT,
+    _virtualTop: rows[start + i].top,
+    _rowHeight: rows[start + i].height,
   }))
 })
 
@@ -224,7 +240,6 @@ function foreignSourceLabel(ex) {
   align-items: start;
   gap: var(--sp-1);
   min-width: 0;
-  height: 88px;
   box-sizing: border-box;
   overflow: hidden;
   border-radius: var(--md-shape-md);

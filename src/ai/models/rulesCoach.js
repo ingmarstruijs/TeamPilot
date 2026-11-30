@@ -98,7 +98,7 @@ export function fillPlannedBlockNarration(ctx, block, exercise) {
  * @param {number} durationMin
  * @returns {import('../types.js').PlannedBlock}
  */
-function blockFromExercise(ctx, exercise, durationMin) {
+function blockFromExercise(ctx, exercise, durationMin, { pinned = false } = {}) {
   const source = exercise.rinusId || exercise.source?.toLowerCase?.().includes('rinus')
     ? 'rinus'
     : 'library'
@@ -116,6 +116,7 @@ function blockFromExercise(ctx, exercise, durationMin) {
     adaptations: buildAdaptations(ctx, exercise),
     coachingCues: coachingCuesFor(exercise.category),
     whyThis: buildWhyThis(ctx, exercise),
+    ...(pinned ? { pinned: true } : {}),
   }
 }
 
@@ -155,7 +156,7 @@ function buildBriefing(ctx, blocks) {
  * @param {import('../types.js').PlannedBlock[]} blocks
  * @param {number} targetMin
  */
-export function redistributeDurations(blocks, targetMin) {
+function scaleDurations(blocks, targetMin) {
   if (!blocks.length) return blocks
   const sum = blocks.reduce((s, b) => s + b.durationMin, 0)
   if (!sum || !targetMin) return blocks
@@ -190,6 +191,23 @@ export function redistributeDurations(blocks, targetMin) {
 }
 
 /**
+ * Scale block minutes so the session hits the target. Pinned blocks keep the
+ * duration the coach chose; only generated blocks move.
+ *
+ * @param {import('../types.js').PlannedBlock[]} blocks
+ * @param {number} targetMin
+ */
+export function redistributeDurations(blocks, targetMin) {
+  if (!blocks.some(block => block.pinned)) return scaleDurations(blocks, targetMin)
+  const pinnedSum = blocks.filter(block => block.pinned).reduce((sum, block) => sum + block.durationMin, 0)
+  const flexibleTarget = targetMin - pinnedSum
+  if (flexibleTarget < 4) return blocks.filter(block => block.pinned)
+  const scaled = scaleDurations(blocks.filter(block => !block.pinned), flexibleTarget)
+  let flexibleIndex = 0
+  return blocks.flatMap(block => (block.pinned ? [block] : [scaled[flexibleIndex++]])).filter(Boolean)
+}
+
+/**
  * @param {import('../types.js').CoachContext} ctx
  * @returns {import('../types.js').SessionPlan}
  */
@@ -203,10 +221,11 @@ export function planSessionSync(ctx) {
     cycleWeek: ctx.cycleWeek,
     recentIds: ctx.recentExerciseIds ?? [],
     presentPlayers: ctx.presentPlayers ?? [],
+    pinnedBlocks: ctx.pinnedBlocks ?? [],
   })
 
   let blocks = (skeleton.blocks ?? []).map(b =>
-    blockFromExercise(ctx, b.exercise, b.durationMin),
+    blockFromExercise(ctx, b.exercise, b.durationMin, { pinned: Boolean(b.pinned) }),
   )
   blocks = redistributeDurations(blocks, ctx.durationMin)
 

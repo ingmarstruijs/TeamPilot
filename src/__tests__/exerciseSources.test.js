@@ -21,29 +21,13 @@ const baseExercise = {
 }
 
 describe('exercise sources', () => {
-  it('registers KNVB Rinus and the reference pack', () => {
-    expect(EXERCISE_SOURCES.map(source => source.id)).toEqual(['knvb-rinus', 'doordebenen', 'voorbeeldbron'])
-    const sample = EXERCISES.filter(ex => ex.sourceId === 'voorbeeldbron')
-    expect(sample.map(ex => ex.id)).toEqual([
-      'voorbeeldbron-poortjesloop',
-      'voorbeeldbron-driehoek-wissel',
-    ])
-    expect(sample.every(ex => ex.source === 'Voorbeeldbron' && ex.includeInEngine === false)).toBe(true)
-    expect(EXERCISES.filter(ex => ex.sourceId === 'knvb-rinus').every(ex => ex.includeInEngine === true)).toBe(true)
+  it('registers KNVB Rinus and Doordebenen', () => {
+    expect(EXERCISE_SOURCES.map(source => source.id)).toEqual(['knvb-rinus', 'doordebenen'])
+    expect(EXERCISES.some(ex => ex.sourceId === 'voorbeeldbron')).toBe(false)
+    expect(EXERCISES.filter(ex => ex.sourceId === 'knvb-rinus').length).toBeGreaterThan(0)
   })
 
-  it('keeps the reference pack in the library and out of auto-generate', () => {
-    const listed = browseExercisesWithFilters({
-      ageGroup: 'O11',
-      knvbLevel: 3,
-      suitableOnly: false,
-      sourceId: 'voorbeeldbron',
-    })
-    expect(listed.map(ex => ex.id)).toEqual([
-      'voorbeeldbron-driehoek-wissel',
-      'voorbeeldbron-poortjesloop',
-    ])
-
+  it('builds a session from KNVB Rinus only', () => {
     const session = generateTraining({
       ageGroup: 'O11',
       knvbLevel: 3,
@@ -52,8 +36,8 @@ describe('exercise sources', () => {
       durationMin: 60,
       presentPlayers: Array.from({ length: 10 }, () => ({ position: 'MID' })),
     })
-    expect(session.blocks.every(block => block.exercise.sourceId !== 'voorbeeldbron')).toBe(true)
-    expect(session.blocks.every(block => block.exercise.sourceId !== 'doordebenen')).toBe(true)
+    expect(session.blocks.length).toBeGreaterThan(0)
+    expect(session.blocks.every(block => block.exercise.sourceId === 'knvb-rinus')).toBe(true)
   })
 
   it('indexes Doordebenen for O11–O13 with a link back to the source', () => {
@@ -190,17 +174,19 @@ describe('exercise sources', () => {
   })
 
   it('labels a non-Rinus diagram with that source', () => {
-    const sample = EXERCISES.find(ex => ex.id === 'voorbeeldbron-poortjesloop')
+    const sample = {
+      id: 'club-site-schema',
+      sourceId: 'club-site',
+      source: 'Club',
+      title: 'Rondo',
+      customSvg: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E',
+    }
     const wrapper = mount(ExerciseDiagram, { props: { exercise: sample, zoomable: false } })
-    expect(wrapper.text()).toContain('Schema (Voorbeeldbron)')
+    expect(wrapper.text()).toContain('Schema (Club)')
     expect(wrapper.text()).not.toContain('KNVB Rinus')
   })
 
   it('does not attach a Rinus page to another source', () => {
-    const sample = EXERCISES.find(ex => ex.id === 'voorbeeldbron-poortjesloop')
-    expect(getRinusUrl(sample)).toBeNull()
-    expect(getSourceUrl(sample)).toBeNull()
-
     const linked = defineExerciseSource({
       id: 'club-site',
       label: 'Club',
@@ -232,10 +218,10 @@ describe('ExerciseLibraryFilters source', () => {
     expect(labels).toContain('Alle bronnen')
     expect(labels).toContain('KNVB Rinus')
     expect(labels).toContain('Doordebenen')
-    expect(labels).toContain('Voorbeeldbron')
+    expect(labels).not.toContain('Voorbeeldbron')
     expect(labels).toContain('Eigen oefening')
 
-    await sourceSelect.setValue('voorbeeldbron')
-    expect(wrapper.emitted('update:source')?.[0]).toEqual(['voorbeeldbron'])
+    await sourceSelect.setValue('doordebenen')
+    expect(wrapper.emitted('update:source')?.[0]).toEqual(['doordebenen'])
   })
 })

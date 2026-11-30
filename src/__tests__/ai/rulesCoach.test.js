@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { buildCoachContext } from '@/ai/buildCoachContext'
 import { createRulesCoach, planSessionSync, adaptBlockSync } from '@/ai/models/rulesCoach'
 import { validateSessionPlan } from '@/ai/validateSessionPlan'
+import { EXERCISES } from '@/data/exercises'
 
 function players(count, withGk = true) {
   return Array.from({ length: count }, (_, i) => ({
@@ -65,6 +66,33 @@ describe('rulesCoach', () => {
     const plan = planSessionSync(ctx)
     expect(plan.coachBriefing).toMatch(/linksbenige/)
     expect(plan.blocks.every(b => !(b.adaptations ?? []).some(a => /voorkeursbeen|linksbenige spelers links/i.test(a)))).toBe(true)
+  })
+
+  it('keeps a coach-chosen exercise and its duration when filling the rest', () => {
+    const pinned = EXERCISES.find(ex =>
+      ex.sourceId === 'knvb-rinus'
+      && ex.category === 'techniek'
+      && ex.ageGroups.includes('O11')
+      && ex.minPlayers <= 11
+      && ex.maxPlayers >= 11
+    )
+    const ctx = buildCoachContext({
+      ageGroup: 'O11',
+      knvbLevel: 3,
+      trainingType: 'gemengd',
+      durationMin: 60,
+      cycleWeek: 1,
+      presentPlayers: players(11),
+      pinnedBlocks: [{ exercise: pinned, durationMin: 12 }],
+    })
+    const plan = planSessionSync(ctx)
+    const kept = plan.blocks.filter(block => block.pinned)
+    expect(kept).toHaveLength(1)
+    expect(kept[0].exerciseId).toBe(pinned.id)
+    expect(kept[0].durationMin).toBe(12)
+    expect(plan.blocks.every(block => block.pinned || block.source === 'rinus')).toBe(true)
+    expect(plan.durationMin).toBe(60)
+    expect(validateSessionPlan(plan, ctx).ok).toBe(true)
   })
 
   it('adaptBlock shortens and hardens blocks', async () => {

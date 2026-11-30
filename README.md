@@ -35,7 +35,7 @@ Built for **O8 through Senior**, with KNVB competition classes, Rinus-style exer
   - Training type (techniek, tactiek, conditie, gemengd, partij)
   - Duration (default 60 min), age group, and KNVB class
   - 4-week exercise rotation with feedback learning
-  - Editable training overview (reorder, duration, remove exercises)
+  - Editable training overview (reorder, duration, remove, or keep exercises and fill the rest)
   - Share training via link (WhatsApp); recipients view without needing the same team
   - Manual selection from a local exercise library (~400+ built-in Rinus exercises)
   - **Custom exercises** — create your own drills (title, description, setup, rules, optional SVG diagram); stored per team in localStorage; shareable in training links
@@ -79,7 +79,7 @@ node scripts/sync-rinus-content.mjs       # refresh SVG / spelregels / metadata 
 
 ### Add another exercise source
 
-Built-in drills are grouped by source. KNVB Rinus stays the default pack. Doordebenen adds JO11–JO13 drills (library only, with a link back to the original). A new offline pack is a module under `src/data/sources/`, registered in `EXERCISE_SOURCES`. The library filter **Bron** lists every pack plus custom drills. See [docs/exercise-sources.md](docs/exercise-sources.md).
+Built-in drills are grouped by source. **Training maken** uses only KNVB Rinus. Doordebenen adds JO11–JO13 drills in the library (with a link back to the original); pick those yourself and use **Rest aanvullen** to generate the other blocks around them. A new offline pack is a module under `src/data/sources/`, registered in `EXERCISE_SOURCES`. The library filter **Bron** lists every pack plus custom drills. See [docs/exercise-sources.md](docs/exercise-sources.md).
 
 ## Sharing
 

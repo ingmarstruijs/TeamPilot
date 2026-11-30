@@ -13,6 +13,7 @@
  * @property {string} [focus]
  * @property {{needsAttackFocus:boolean,needsDefenceFocus:boolean,counts:object}} balance
  * @property {{counts:object,leftHeavy:boolean,rightHeavy:boolean,mixed:boolean}} [feet]
+ * @property {Array<{exercise:object,durationMin:number}>} [pinnedBlocks]
  * @property {'nl'} locale
  * @property {object} [skeleton]
  * @property {object} [candidates]
@@ -33,6 +34,7 @@
  * @property {string[]} adaptations
  * @property {string[]} coachingCues
  * @property {string} [whyThis]
+ * @property {boolean} [pinned]  Coach-chosen block; duration stays put when filling the rest
  */
 
 /**

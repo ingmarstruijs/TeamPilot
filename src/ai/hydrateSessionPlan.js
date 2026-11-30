@@ -39,6 +39,7 @@ export function hydrateSessionPlan(plan, options = {}) {
     return {
       exercise,
       durationMin: block.durationMin,
+      pinned: Boolean(block.pinned),
       ai: {
         whyThis: block.whyThis ?? '',
         adaptations: block.adaptations ?? [],

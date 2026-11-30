@@ -65,6 +65,66 @@ describe('trainingEngine', () => {
     expect(themed.length).toBeGreaterThan(0)
   })
 
+  it('keeps pinned exercises and fills the remaining minutes from Rinus', () => {
+    const players = Array.from({ length: 10 }, () => ({ position: 'MID' }))
+    const pinned = EXERCISES.find(ex =>
+      ex.sourceId === 'knvb-rinus'
+      && ex.category === 'techniek'
+      && ex.ageGroups.includes('O11')
+      && ex.minPlayers <= 10
+      && ex.maxPlayers >= 10
+    )
+    const door = EXERCISES.find(ex =>
+      ex.sourceId === 'doordebenen'
+      && ex.ageGroups.includes('O11')
+      && ex.minPlayers <= 10
+      && ex.maxPlayers >= 10
+    )
+    const result = generateTraining({
+      ageGroup: 'O11',
+      knvbLevel: 3,
+      playerCount: 10,
+      trainingType: 'gemengd',
+      durationMin: 60,
+      presentPlayers: players,
+      pinnedBlocks: [
+        { exercise: pinned, durationMin: 12 },
+        { exercise: door, durationMin: 8 },
+      ],
+    })
+    const kept = Object.fromEntries(result.blocks.filter(block => block.pinned).map(block => [block.exercise.id, block.durationMin]))
+    expect(kept[pinned.id]).toBe(12)
+    expect(kept[door.id]).toBe(8)
+    expect(result.blocks.some(block => !block.pinned && block.exercise.sourceId === 'knvb-rinus')).toBe(true)
+    expect(result.blocks.filter(block => !block.pinned).every(block => block.exercise.sourceId === 'knvb-rinus')).toBe(true)
+    expect(result.blocks[0].exercise.category).toBe('warming-up')
+    expect(result.blocks.at(-1).exercise.category).toBe('afsluiting')
+    expect(result.totalMin).toBeGreaterThanOrEqual(55)
+    expect(result.totalMin).toBeLessThanOrEqual(65)
+  })
+
+  it('leaves suitable-only off unless the caller asks for it', () => {
+    const wide = browseExercisesWithFilters({
+      ageGroup: 'O11',
+      knvbLevel: 3,
+      playerCount: 4,
+      suitableOnly: false,
+    })
+    const byDefault = browseExercisesWithFilters({
+      ageGroup: 'O11',
+      knvbLevel: 3,
+      playerCount: 4,
+    })
+    const tight = browseExercisesWithFilters({
+      ageGroup: 'O11',
+      knvbLevel: 3,
+      playerCount: 4,
+      suitableOnly: true,
+    })
+    expect(byDefault.length).toBe(wide.length)
+    expect(wide.length).toBeGreaterThan(tight.length)
+  })
+
   it('generates a session for trainingType passing', () => {
     const players = Array.from({ length: 10 }, () => ({ position: 'MID' }))
     const result = generateTraining({

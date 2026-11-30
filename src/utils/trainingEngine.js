@@ -1,4 +1,4 @@
-import { CUSTOM_EXERCISE_SOURCE_ID, EXERCISES } from '@/data/exercises'
+import { CUSTOM_EXERCISE_SOURCE_ID, EXERCISES, RINUS_SOURCE_ID } from '@/data/exercises'
 import { exerciseActivityLabels } from '@/data/sources/defineExerciseSource.js'
 import { normalizeAgeGroup } from '@/data/formations'
 import { getExerciseTitle, getFootballReality } from '@/utils/exerciseText'
@@ -78,7 +78,8 @@ export function filterExercises({
 }) {
   const normalizedAge = normalizeAgeGroup(ageGroup)
   return EXERCISES.filter(ex => {
-    if (engineOnly && ex.includeInEngine === false) return false
+    // Training maken / AI retrieval: KNVB Rinus only. Other packs stay in the library.
+    if (engineOnly && ex.sourceId !== RINUS_SOURCE_ID) return false
     const ages = (ex.ageGroups ?? []).map(normalizeAgeGroup)
     if (!ages.includes(normalizedAge)) return false
     if (knvbLevel < ex.minKnvbLevel || knvbLevel > ex.maxKnvbLevel) return false
@@ -126,6 +127,57 @@ function pickBest(pool, ctx, usedIds, targetMin = 0) {
   if (!available.length) return null
   const ranked = [...available].sort((a, b) => scoreExercise(b, ctx, targetMin) - scoreExercise(a, ctx, targetMin))
   return ranked[0]
+}
+
+function slotAccepts(slot, category) {
+  if (slot.category) return slot.category === category
+  return Boolean(slot.categories?.includes(category))
+}
+
+function clampGeneratedDuration(minutes) {
+  return Math.max(4, Math.min(30, Math.round(minutes)))
+}
+
+/**
+ * Scale generated blocks to `budget` minutes. Drop middle drills first when
+ * they cannot all stay at the 4-minute minimum. Pinned blocks are untouched.
+ */
+function fitUnpinnedDurations(blocks, budget) {
+  const keepScore = (block) => {
+    const category = block.exercise?.category
+    if (category === 'warming-up' || category === 'afsluiting') return 2
+    return 0
+  }
+  let current = blocks.map(block => ({ ...block }))
+  while (true) {
+    const flexible = current.map((block, index) => (block.pinned ? -1 : index)).filter(index => index >= 0)
+    if (!flexible.length || flexible.length * 4 <= budget) break
+    const drop = [...flexible].sort((a, b) => keepScore(current[a]) - keepScore(current[b]) || b - a)[0]
+    current = current.filter((_, index) => index !== drop)
+  }
+  const flexible = current.map((block, index) => (block.pinned ? -1 : index)).filter(index => index >= 0)
+  if (!flexible.length || budget < 4) return current
+  const sum = flexible.reduce((total, index) => total + current[index].durationMin, 0) || 1
+  for (const index of flexible) {
+    current[index] = {
+      ...current[index],
+      durationMin: clampGeneratedDuration((current[index].durationMin * budget) / sum),
+    }
+  }
+  let nextSum = flexible.reduce((total, index) => total + current[index].durationMin, 0)
+  let guard = 0
+  while (nextSum !== budget && guard < 80) {
+    const diff = budget > nextSum ? 1 : -1
+    const index = flexible.find(slot => {
+      const next = current[slot].durationMin + diff
+      return next >= 4 && next <= 30
+    })
+    if (index == null) break
+    current[index] = { ...current[index], durationMin: current[index].durationMin + diff }
+    nextSum += diff
+    guard++
+  }
+  return current
 }
 
 /** Warming-up + 4 core exercises + afsluiting (6 slots). Shares sum to 1.0. */
@@ -186,6 +238,15 @@ export function computeSessionTiming(blocks, targetDurationMin = 60) {
   }
 }
 
+function poolForSlot(slot, filters) {
+  return filterExercises({
+    ...filters,
+    category: slot.category,
+    categories: slot.categories,
+    engineOnly: true,
+  })
+}
+
 export function generateTraining({
   ageGroup,
   knvbLevel,
@@ -195,6 +256,7 @@ export function generateTraining({
   cycleWeek = 1,
   recentIds = [],
   presentPlayers = [],
+  pinnedBlocks = [],
 }) {
   const balance = analyzePlayerBalance(presentPlayers)
   const feet = analyzePreferredFeet(presentPlayers)
@@ -209,39 +271,77 @@ export function generateTraining({
   }
 
   const template = SESSION_TEMPLATES[trainingType] ?? SESSION_TEMPLATES.gemengd
+  const filters = { ageGroup, knvbLevel, playerCount, trainingType }
+  const pinned = (pinnedBlocks ?? [])
+    .filter(block => block?.exercise)
+    .map(block => ({
+      exercise: block.exercise,
+      durationMin: Math.max(1, Math.min(60, Math.round(Number(block.durationMin) || block.exercise.durationMin || 8))),
+      pinned: true,
+    }))
+  const usedIds = new Set(pinned.map(block => block.exercise.id))
 
-  const usedIds = new Set()
-  const blocks = []
-
-  for (const slot of template) {
-    const targetMin = Math.round(durationMin * slot.share)
-    if (targetMin < 4) continue
-
-    const pool = filterExercises({
-      ageGroup,
-      knvbLevel,
-      playerCount,
-      trainingType,
-      category: slot.category,
-      categories: slot.categories,
-      engineOnly: true,
-    })
-
-    const ex = pickBest(pool, ctx, usedIds, targetMin)
-    if (!ex) continue
-    blocks.push({ exercise: ex, durationMin: targetMin })
-    usedIds.add(ex.id)
+  if (!pinned.length) {
+    const blocks = []
+    for (const slot of template) {
+      const targetMin = Math.round(durationMin * slot.share)
+      if (targetMin < 4) continue
+      const ex = pickBest(poolForSlot(slot, filters), ctx, usedIds, targetMin)
+      if (!ex) continue
+      blocks.push({ exercise: ex, durationMin: targetMin, pinned: false })
+      usedIds.add(ex.id)
+    }
+    const timing = computeSessionTiming(blocks, durationMin)
+    return { blocks, totalMin: timing.totalMin, balance, cycleTheme, cycleWeek }
   }
 
+  const pinnedMin = pinned.reduce((sum, block) => sum + block.durationMin, 0)
+  const remaining = Math.max(0, durationMin - pinnedMin)
+  const assigned = template.map(() => null)
+  const extra = []
+  for (const block of pinned) {
+    const index = assigned.findIndex((taken, slotIndex) => !taken && slotAccepts(template[slotIndex], block.exercise.category))
+    if (index >= 0) assigned[index] = block
+    else extra.push(block)
+  }
+
+  if (remaining >= 4) {
+    const open = template
+      .map((slot, index) => ({ slot, index }))
+      .filter(({ index }) => !assigned[index])
+    const shareSum = open.reduce((sum, { slot }) => sum + slot.share, 0) || 1
+    const fillRank = (slot) => {
+      if (slot.category === 'warming-up') return 0
+      if (slot.category === 'afsluiting') return 1
+      return 2
+    }
+    let budget = remaining
+    for (const { slot, index } of [...open].sort((a, b) => fillRank(a.slot) - fillRank(b.slot))) {
+      if (budget < 4) break
+      const proportional = Math.round(remaining * (slot.share / shareSum))
+      const targetMin = Math.max(4, Math.min(30, proportional, budget))
+      const ex = pickBest(poolForSlot(slot, filters), ctx, usedIds, targetMin)
+      if (!ex) continue
+      assigned[index] = { exercise: ex, durationMin: targetMin, pinned: false }
+      usedIds.add(ex.id)
+      budget -= targetMin
+    }
+  }
+
+  const ordered = []
+  let extrasPlaced = false
+  for (let index = 0; index < template.length; index++) {
+    if (template[index].category === 'afsluiting' && !extrasPlaced) {
+      ordered.push(...extra)
+      extrasPlaced = true
+    }
+    if (assigned[index]) ordered.push(assigned[index])
+  }
+  if (!extrasPlaced) ordered.push(...extra)
+
+  const blocks = fitUnpinnedDurations(ordered, remaining)
   const timing = computeSessionTiming(blocks, durationMin)
-
-  return {
-    blocks,
-    totalMin: timing.totalMin,
-    balance,
-    cycleTheme,
-    cycleWeek,
-  }
+  return { blocks, totalMin: timing.totalMin, balance, cycleTheme, cycleWeek }
 }
 
 export function searchExercises(filters) {
@@ -290,7 +390,7 @@ export function browseExercisesWithFilters({
   activity = '',
   sourceId = '',
   query = '',
-  suitableOnly = true,
+  suitableOnly = false,
   customExercises = [],
   minFootballReality = 0,
 }) {

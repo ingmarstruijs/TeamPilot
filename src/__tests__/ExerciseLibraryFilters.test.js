@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ExerciseLibraryFilters from '../components/training/ExerciseLibraryFilters.vue'
 import ExerciseLibraryPanel from '../components/training/ExerciseLibraryPanel.vue'
+import { EXERCISES } from '../data/exercises'
+import { getFootballReality, libraryRowHeight } from '../utils/exerciseText'
 
 const sampleExercise = {
   id: 'wu-loopscholing',
@@ -26,6 +28,13 @@ describe('ExerciseLibraryFilters', () => {
     expect(wrapper.findAll('.filter-select').length).toBeGreaterThanOrEqual(2)
     expect(wrapper.find('.suitable-toggle').exists()).toBe(true)
     expect(wrapper.text()).toContain('12 oefeningen')
+  })
+
+  it('leaves suitable-only unchecked by default', () => {
+    const wrapper = mount(ExerciseLibraryFilters, {
+      props: { query: '', category: '', resultCount: 4 },
+    })
+    expect(wrapper.get('input[type="checkbox"]').element.checked).toBe(false)
   })
 
   it('emits query and reset from the bar', async () => {
@@ -60,6 +69,24 @@ describe('ExerciseLibraryPanel', () => {
     expect(toolbar.find('.search-input').exists()).toBe(true)
     expect(list.find('.manual-item').exists()).toBe(true)
     expect(toolbar.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('gives drills without football reality a shorter row', () => {
+    const rated = EXERCISES.find(ex => getFootballReality(ex))
+    const plain = EXERCISES.find(ex => ex.sourceId === 'doordebenen')
+    expect(libraryRowHeight(plain)).toBeLessThan(libraryRowHeight(rated))
+
+    const wrapper = mount(ExerciseLibraryPanel, {
+      props: {
+        exercises: [plain, rated],
+        sessionBlocks: [],
+      },
+    })
+    const items = wrapper.findAll('.manual-item')
+    expect(Number.parseInt(items[0].element.style.height, 10)).toBe(libraryRowHeight(plain))
+    expect(Number.parseInt(items[1].element.style.height, 10)).toBe(libraryRowHeight(rated))
+    expect(items[0].find('.reality-rating').exists()).toBe(false)
+    expect(items[1].find('.reality-rating').exists()).toBe(true)
   })
 
   it('lets long titles wrap instead of overlapping the action buttons', () => {
